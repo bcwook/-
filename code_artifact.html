@@ -1,0 +1,628 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>붕괴: 스타레일 워프 시뮬레이터</title>
+    <!-- Tailwind CSS 로드 -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts (Noto Sans KR & Inter) -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+    <style>
+        /* 기본 폰트 및 우주 배경 스타일 */
+        body {
+            font-family: 'Noto Sans KR', 'Inter', sans-serif;
+            background: radial-gradient(ellipse at bottom, #1b2735 0%, #090a0f 100%);
+            color: #f8fafc;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        /* 반짝이는 별빛 배경 애니메이션 */
+        .stars {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 0;
+            background-image: 
+                radial-gradient(2px 2px at 20px 30px, #eee, rgba(0,0,0,0)),
+                radial-gradient(2px 2px at 40px 70px, #fff, rgba(0,0,0,0)),
+                radial-gradient(1.5px 1.5px at 90px 40px, #ffd700, rgba(0,0,0,0)),
+                radial-gradient(2px 2px at 160px 120px, #a78bfa, rgba(0,0,0,0)),
+                radial-gradient(1.5px 1.5px at 230px 180px, #60a5fa, rgba(0,0,0,0));
+            background-repeat: repeat;
+            background-size: 300px 300px;
+            opacity: 0.45;
+            animation: twinkle 6s infinite alternate ease-in-out;
+        }
+
+        @keyframes twinkle {
+            0% { opacity: 0.3; transform: translateY(0px); }
+            100% { opacity: 0.7; transform: translateY(-10px); }
+        }
+
+        /* 카드 등장 애니메이션 */
+        @keyframes cardPop {
+            0% {
+                opacity: 0;
+                transform: scale(0.75) translateY(20px);
+            }
+            70% {
+                transform: scale(1.04) translateY(-2px);
+            }
+            100% {
+                opacity: 1;
+                transform: scale(1) translateY(0);
+            }
+        }
+
+        .card-animate {
+            animation: cardPop 0.45s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+            opacity: 0;
+        }
+
+        /* 등급별 네온 글로우 효과 */
+        .glow-5 {
+            box-shadow: 0 0 20px rgba(250, 204, 21, 0.55), inset 0 0 15px rgba(250, 204, 21, 0.25);
+            border: 2px solid #facc15;
+            background: linear-gradient(145deg, rgba(113, 63, 18, 0.9), rgba(30, 27, 75, 0.95));
+        }
+
+        .glow-5-standard {
+            box-shadow: 0 0 20px rgba(251, 146, 60, 0.55), inset 0 0 15px rgba(251, 146, 60, 0.2);
+            border: 2px solid #fb923c;
+            background: linear-gradient(145deg, rgba(124, 45, 18, 0.9), rgba(30, 27, 75, 0.95));
+        }
+
+        .glow-4 {
+            box-shadow: 0 0 14px rgba(192, 132, 252, 0.45), inset 0 0 10px rgba(192, 132, 252, 0.15);
+            border: 2px solid #c084fc;
+            background: linear-gradient(145deg, rgba(88, 28, 135, 0.85), rgba(15, 23, 42, 0.95));
+        }
+
+        .glow-3 {
+            box-shadow: 0 0 8px rgba(96, 165, 250, 0.25);
+            border: 1.5px solid #3b82f6;
+            background: linear-gradient(145deg, rgba(30, 58, 138, 0.65), rgba(15, 23, 42, 0.9));
+        }
+
+        /* 5성 섬광 오버레이 애니메이션 */
+        @keyframes goldFlash {
+            0% { opacity: 0; }
+            25% { opacity: 0.7; }
+            100% { opacity: 0; }
+        }
+        .flash-gold {
+            background: radial-gradient(circle, rgba(254, 240, 138, 0.9) 0%, rgba(234, 179, 8, 0.4) 50%, rgba(0,0,0,0) 100%);
+            animation: goldFlash 0.8s ease-out forwards;
+        }
+        .flash-purple {
+            background: radial-gradient(circle, rgba(216, 180, 254, 0.7) 0%, rgba(147, 51, 234, 0.3) 50%, rgba(0,0,0,0) 100%);
+            animation: goldFlash 0.6s ease-out forwards;
+        }
+
+        /* 스크롤바 커스텀 */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(15, 23, 42, 0.5);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(148, 163, 184, 0.4);
+            border-radius: 9999px;
+        }
+    </style>
+</head>
+<body class="relative antialiased selection:bg-amber-400 selection:text-slate-900">
+    <!-- 별빛 배경 -->
+    <div class="stars"></div>
+
+    <!-- 뽑기 섬광 효과 오버레이 -->
+    <div id="flashOverlay" class="fixed inset-0 pointer-events-none z-50 opacity-0"></div>
+
+    <!-- 메인 컨테이너 -->
+    <div class="relative z-10 max-w-6xl mx-auto px-4 py-6 sm:py-8">
+        
+        <!-- 헤더 영역 -->
+        <header class="text-center mb-6 sm:mb-8">
+            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-950/80 border border-indigo-500/40 text-indigo-200 text-xs sm:text-sm font-medium mb-3">
+                <span>🚂</span>
+                <span>은하열차 워프 시뮬레이터 (파이썬 로직 100% 반영)</span>
+            </div>
+            <h1 class="text-3xl sm:text-4xl font-black tracking-tight bg-gradient-to-r from-amber-200 via-yellow-400 to-purple-300 bg-clip-text text-transparent">
+                붕괴: 스타레일 가챠 게임
+            </h1>
+            <p class="text-slate-300 text-sm sm:text-base mt-2">
+                기본 0.6% · 74뽑 확률 급상승 · 90뽑 5성 확정 · 10뽑 4성 확정 · 반천장 & 확정 천장
+            </p>
+        </header>
+
+        <!-- 실시간 상태 변수 패널 (파이썬 코드의 변수와 1:1 매칭) -->
+        <section class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-6">
+            <!-- 5성 천장 스택 (stack) -->
+            <div class="bg-slate-900/75 backdrop-blur-md border border-amber-500/30 rounded-2xl p-4 shadow-lg">
+                <div class="flex items-center justify-between text-xs text-slate-400 mb-1">
+                    <span>5성 천장 스택</span>
+                    <code class="text-amber-300 font-semibold">stack</code>
+                </div>
+                <div class="flex items-baseline gap-1">
+                    <span id="stackDisplay" class="text-2xl sm:text-3xl font-extrabold text-amber-400">0</span>
+                    <span class="text-sm text-slate-400">/ 90</span>
+                </div>
+                <div class="w-full bg-slate-800 rounded-full h-1.5 mt-2 overflow-hidden">
+                    <div id="stackBar" class="bg-gradient-to-r from-amber-500 to-yellow-300 h-1.5 rounded-full transition-all duration-300" style="width: 0%"></div>
+                </div>
+            </div>
+
+            <!-- 4성 천장 스택 (stack_4) -->
+            <div class="bg-slate-900/75 backdrop-blur-md border border-purple-500/30 rounded-2xl p-4 shadow-lg">
+                <div class="flex items-center justify-between text-xs text-slate-400 mb-1">
+                    <span>4성 천장 스택</span>
+                    <code class="text-purple-300 font-semibold">stack_4</code>
+                </div>
+                <div class="flex items-baseline gap-1">
+                    <span id="stack4Display" class="text-2xl sm:text-3xl font-extrabold text-purple-400">0</span>
+                    <span class="text-sm text-slate-400">/ 10</span>
+                </div>
+                <div class="w-full bg-slate-800 rounded-full h-1.5 mt-2 overflow-hidden">
+                    <div id="stack4Bar" class="bg-gradient-to-r from-purple-500 to-fuchsia-400 h-1.5 rounded-full transition-all duration-300" style="width: 0%"></div>
+                </div>
+            </div>
+
+            <!-- 픽업 확정 여부 (guaranteed) -->
+            <div class="bg-slate-900/75 backdrop-blur-md border border-sky-500/30 rounded-2xl p-4 shadow-lg flex flex-col justify-between">
+                <div class="flex items-center justify-between text-xs text-slate-400 mb-1">
+                    <span>픽업 확정 여부</span>
+                    <code class="text-sky-300 font-semibold">guaranteed</code>
+                </div>
+                <div class="mt-1">
+                    <span id="guaranteedBadge" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-sm font-bold bg-slate-800 text-slate-300 border border-slate-600">
+                        <span>🎲</span> 반천장 (False)
+                    </span>
+                </div>
+            </div>
+
+            <!-- 현재 5성 확률 (prob_5) -->
+            <div class="bg-slate-900/75 backdrop-blur-md border border-emerald-500/30 rounded-2xl p-4 shadow-lg">
+                <div class="flex items-center justify-between text-xs text-slate-400 mb-1">
+                    <span>다음 뽑기 5성 확률</span>
+                    <code class="text-emerald-300 font-semibold">prob_5</code>
+                </div>
+                <div class="flex items-baseline gap-1">
+                    <span id="prob5Display" class="text-2xl sm:text-3xl font-extrabold text-emerald-400">0.6%</span>
+                </div>
+                <p id="softPityStatus" class="text-[11px] text-slate-400 mt-1">기본 확률 구간 (1~73뽑)</p>
+            </div>
+        </section>
+
+        <!-- 버튼 컨트롤 바 -->
+        <section class="flex flex-wrap items-center justify-center gap-3 sm:gap-4 mb-6">
+            <button onclick="pullGacha(1)" class="px-6 py-3.5 rounded-xl font-bold text-slate-900 bg-gradient-to-r from-sky-200 to-blue-300 hover:from-white hover:to-blue-200 active:scale-95 transition shadow-lg shadow-blue-500/20 flex items-center gap-2 cursor-pointer">
+                <span>🎫</span>
+                <span>1회 워프</span>
+            </button>
+
+            <button onclick="pullGacha(10)" class="px-8 py-3.5 rounded-xl font-black text-slate-950 bg-gradient-to-r from-amber-300 via-yellow-400 to-amber-500 hover:from-amber-200 hover:to-yellow-300 active:scale-95 transition shadow-lg shadow-amber-500/30 flex items-center gap-2 cursor-pointer">
+                <span>✨</span>
+                <span>10회 워프</span>
+            </button>
+
+            <button onclick="resetGame()" class="px-5 py-3.5 rounded-xl font-semibold text-slate-200 bg-slate-800/90 hover:bg-slate-700 border border-slate-600 active:scale-95 transition flex items-center gap-2 cursor-pointer">
+                <span>🔄</span>
+                <span>초기화 (리셋)</span>
+            </button>
+        </section>
+
+        <!-- 워프 결과 카드 영역 -->
+        <section class="bg-slate-900/60 backdrop-blur-md border border-slate-700/70 rounded-3xl p-4 sm:p-6 mb-6 min-h-[260px] flex flex-col justify-center">
+            <div class="flex items-center justify-between mb-4">
+                <h2 class="text-lg font-bold text-slate-100 flex items-center gap-2">
+                    <span>🌌</span> 워프 결과
+                </h2>
+                <span id="lastPullSummary" class="text-xs sm:text-sm text-slate-400">아래 버튼을 눌러 워프를 시작하세요!</span>
+            </div>
+
+            <!-- 카드 그리드 (최대 10개) -->
+            <div id="resultsContainer" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3 sm:gap-4">
+                <!-- 초기 안내 메시지 -->
+                <div class="col-span-full py-12 text-center text-slate-400">
+                    <div class="text-4xl mb-3 animate-bounce">🌠</div>
+                    <p class="text-sm sm:text-base font-medium">아직 워프 기록이 없습니다.</p>
+                    <p class="text-xs text-slate-500 mt-1">'1회 워프' 또는 '10회 워프' 버튼을 눌러 5성 픽업 캐릭터를 노려보세요!</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- 하단 통계 & 최근 뽑기 기록 -->
+        <section class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <!-- 누적 통계 패널 -->
+            <div class="bg-slate-900/75 backdrop-blur-md border border-slate-700/70 rounded-2xl p-5">
+                <h3 class="text-base font-bold text-slate-100 mb-4 flex items-center gap-2">
+                    <span>📊</span> 누적 뽑기 통계
+                </h3>
+                <div class="space-y-3 text-sm">
+                    <div class="flex justify-between items-center py-2 border-b border-slate-800">
+                        <span class="text-slate-400">총 워프 횟수</span>
+                        <span id="totalPulls" class="font-bold text-white text-base">0회</span>
+                    </div>
+                    <div class="flex justify-between items-center py-2 border-b border-slate-800">
+                        <span class="text-amber-400 font-medium">★★★★★ 5성 획득</span>
+                        <span id="count5" class="font-bold text-amber-300">0회 (픽업 0 / 상시 0)</span>
+                    </div>
+                    <div class="flex justify-between items-center py-2 border-b border-slate-800">
+                        <span class="text-purple-400 font-medium">★★★★ 4성 획득</span>
+                        <span id="count4" class="font-bold text-purple-300">0회</span>
+                    </div>
+                    <div class="flex justify-between items-center py-2">
+                        <span class="text-blue-400 font-medium">★★★ 3성 획득</span>
+                        <span id="count3" class="font-bold text-blue-300">0회</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 최근 뽑기 기록 (로그) -->
+            <div class="lg:col-span-2 bg-slate-900/75 backdrop-blur-md border border-slate-700/70 rounded-2xl p-5 flex flex-col">
+                <div class="flex items-center justify-between mb-3">
+                    <h3 class="text-base font-bold text-slate-100 flex items-center gap-2">
+                        <span>📜</span> 최근 뽑기 기록 (Log)
+                    </h3>
+                    <span class="text-xs text-slate-400">최신순 (최대 50건 표시)</span>
+                </div>
+                <div id="historyLog" class="flex-1 max-h-56 overflow-y-auto space-y-2 pr-1 text-sm">
+                    <div class="text-center text-slate-500 py-8 text-xs">
+                        뽑기를 진행하면 스택 번호와 당첨 결과가 여기에 기록됩니다.
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 푸터 -->
+        <footer class="text-center text-xs text-slate-500 mt-8 pb-4">
+            본 시뮬레이터는 학습용으로 제작되었으며, 고등학교 정보 교과 수준의 파이썬 가챠 알고리즘(<code>stack</code>, <code>stack_4</code>, <code>guaranteed</code>)으로 동작합니다.
+        </footer>
+    </div>
+
+    <script>
+        // ============================================================
+        // 1. 상태 변수 (파이썬 코드의 핵심 변수들과 100% 동일)
+        // ============================================================
+        let stack = 0;            // 5성 천장 스택 (0~90)
+        let stack_4 = 0;          // 4성 천장 스택 (0~10)
+        let guaranteed = false;   // 픽업 확정 여부 (픽뚫 당하면 true)
+
+        // 통계용 변수
+        let totalPulls = 0;
+        let count5Pickup = 0;
+        let count5Standard = 0;
+        let count4 = 0;
+        let count3 = 0;
+        let historyList = [];
+
+        // 재미를 위한 캐릭터 및 광추 이름 목록
+        const POOL_5_PICKUP = [
+            { name: "픽업 5성 · 반디", icon: "🦋" },
+            { name: "픽업 5성 · 아케론", icon: "⚡" },
+            { name: "픽업 5성 · 카프카", icon: "🕸️" }
+        ];
+        const POOL_5_STANDARD = [
+            { name: "상시 5성 · 히메코", icon: "☕" },
+            { name: "상시 5성 · 웰트", icon: "👓" },
+            { name: "상시 5성 · 브로냐", icon: "🎖️" },
+            { name: "상시 5성 · 게파드", icon: "🛡️" },
+            { name: "상시 5성 · 클라라", icon: "🤖" },
+            { name: "상시 5성 · 연경", icon: "⚔️" },
+            { name: "상시 5성 · 백로", icon: "🐉" }
+        ];
+        const POOL_4 = [
+            { name: "4성 · 삼칠이", icon: "📸" },
+            { name: "4성 · 단항", icon: "🍁" },
+            { name: "4성 · 아스타", icon: "🔭" },
+            { name: "4성 · 정운", icon: "🪭" },
+            { name: "4성 · 헤르타", icon: "💎" },
+            { name: "4성 · 갤러거", icon: "🍹" },
+            { name: "4성 · 청작", icon: "🀄" }
+        ];
+        const POOL_3 = [
+            { name: "3성 광추 · 화살", icon: "🏹" },
+            { name: "3성 광추 · 호박", icon: "🎃" },
+            { name: "3성 광추 · 톱니바퀴", icon: "⚙️" },
+            { name: "3성 광추 · 천체", icon: "🪐" },
+            { name: "3성 광추 · 보물", icon: "💰" }
+        ];
+
+        // 배열에서 무작위 요소 1개 선택
+        function pickRandom(arr) {
+            return arr[Math.floor(Math.random() * arr.length)];
+        }
+
+        // 다음 뽑기의 5성 확률 계산 함수
+        function calculateProb5(currentStack) {
+            if (currentStack >= 74) {
+                return 0.006 + (currentStack - 73) * 0.06;
+            }
+            return 0.006;
+        }
+
+        // ============================================================
+        // 2. 핵심 가챠(워프) 로직 (파이썬 코드와 완전히 동일)
+        // ============================================================
+        function pullGacha(n) {
+            const currentResults = [];
+            let has5Star = false;
+            let has4Star = false;
+
+            for (let i = 0; i < n; i++) {
+                stack += 1;
+                stack_4 += 1;
+                totalPulls += 1;
+
+                // 1. 5성 확률 계산 (74뽑부터 확률 급상승, 90뽑에 100%)
+                let prob_5 = calculateProb5(stack);
+
+                // 2. 4성 확률 계산 (10뽑에 100%)
+                let prob_4 = (stack_4 >= 10) ? 1.0 : 0.051;
+
+                // 0.0 ~ 1.0 사이 난수 생성
+                let rand = Math.random();
+
+                // 현재 스택 번호를 결과 표시용으로 저장
+                const usedStack = stack;
+
+                // 3. 등급 판정
+                if (rand < prob_5) {
+                    has5Star = true;
+                    stack = 0;     // 5성이 나오면 스택 초기화
+                    stack_4 = 0;   // 4성 스택도 함께 초기화
+
+                    // 4. 반천장(50%) 및 확정 천장 판정
+                    if (guaranteed || Math.random() < 0.5) {
+                        const item = pickRandom(POOL_5_PICKUP);
+                        count5Pickup += 1;
+                        guaranteed = false;
+                        const resultObj = {
+                            rarity: 5,
+                            isPickup: true,
+                            stackUsed: usedStack,
+                            name: item.name,
+                            icon: item.icon,
+                            note: "픽업 획득!"
+                        };
+                        currentResults.push(resultObj);
+                        historyList.unshift(resultObj);
+                    } else {
+                        const item = pickRandom(POOL_5_STANDARD);
+                        count5Standard += 1;
+                        guaranteed = true;
+                        const resultObj = {
+                            rarity: 5,
+                            isPickup: false,
+                            stackUsed: usedStack,
+                            name: item.name,
+                            icon: item.icon,
+                            note: "픽뚫 (다음 확정)"
+                        };
+                        currentResults.push(resultObj);
+                        historyList.unshift(resultObj);
+                    }
+                } else if (rand < prob_5 + prob_4) {
+                    has4Star = true;
+                    stack_4 = 0; // 4성 스택만 초기화
+                    count4 += 1;
+                    const item = pickRandom(POOL_4);
+                    const resultObj = {
+                        rarity: 4,
+                        isPickup: false,
+                        stackUsed: usedStack,
+                        name: item.name,
+                        icon: item.icon,
+                        note: "4성"
+                    };
+                    currentResults.push(resultObj);
+                    historyList.unshift(resultObj);
+                } else {
+                    count3 += 1;
+                    const item = pickRandom(POOL_3);
+                    const resultObj = {
+                        rarity: 3,
+                        isPickup: false,
+                        stackUsed: usedStack,
+                        name: item.name,
+                        icon: item.icon,
+                        note: "3성"
+                    };
+                    currentResults.push(resultObj);
+                    historyList.unshift(resultObj);
+                }
+            }
+
+            // 최근 기록은 최대 50개까지만 유지
+            if (historyList.length > 50) {
+                historyList = historyList.slice(0, 50);
+            }
+
+            // 섬광 효과 발동
+            triggerFlash(has5Star, has4Star);
+
+            // 화면 UI 업데이트
+            renderResults(currentResults);
+            updateDashboard();
+            renderHistory();
+        }
+
+        // 화면 섬광 연출
+        function triggerFlash(has5Star, has4Star) {
+            const flash = document.getElementById('flashOverlay');
+            flash.className = 'fixed inset-0 pointer-events-none z-50 opacity-0';
+            void flash.offsetWidth; // 리플로우 트리거
+            if (has5Star) {
+                flash.classList.add('flash-gold');
+            } else if (has4Star) {
+                flash.classList.add('flash-purple');
+            }
+        }
+
+        // ============================================================
+        // 3. UI 렌더링 함수들
+        // ============================================================
+        function updateDashboard() {
+            // 스택 수치 및 프로그레스 바
+            document.getElementById('stackDisplay').textContent = stack;
+            document.getElementById('stackBar').style.width = `${Math.min((stack / 90) * 100, 100)}%`;
+
+            document.getElementById('stack4Display').textContent = stack_4;
+            document.getElementById('stack4Bar').style.width = `${Math.min((stack_4 / 10) * 100, 100)}%`;
+
+            // 픽업 확정 배지 (guaranteed)
+            const badge = document.getElementById('guaranteedBadge');
+            if (guaranteed) {
+                badge.className = "inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-sm font-bold bg-amber-500/20 text-amber-300 border border-amber-400/60 shadow-sm shadow-amber-500/20";
+                badge.innerHTML = `<span>✨</span> 확정 천장 (True)`;
+            } else {
+                badge.className = "inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-sm font-bold bg-slate-800 text-slate-300 border border-slate-600";
+                badge.innerHTML = `<span>🎲</span> 반천장 (False)`;
+            }
+
+            // 다음 뽑기 기준 5성 확률 (stack + 1 일 때 확률 계산)
+            const nextStack = stack + 1;
+            const rawProb = calculateProb5(nextStack);
+            const displayProb = Math.min(rawProb * 100, 100).toFixed(1);
+            document.getElementById('prob5Display').textContent = `${displayProb}%`;
+
+            const softStatus = document.getElementById('softPityStatus');
+            if (nextStack >= 90) {
+                softStatus.textContent = "🚨 90뽑 확정 천장 도달!";
+                softStatus.className = "text-[11px] text-amber-300 font-bold mt-1";
+            } else if (nextStack >= 74) {
+                softStatus.textContent = `🔥 확률 상승 구간! (${nextStack}뽑째)`;
+                softStatus.className = "text-[11px] text-amber-400 font-semibold mt-1";
+            } else {
+                softStatus.textContent = "기본 확률 구간 (1~73뽑)";
+                softStatus.className = "text-[11px] text-slate-400 mt-1";
+            }
+
+            // 누적 통계 업데이트
+            document.getElementById('totalPulls').textContent = `${totalPulls}회`;
+            document.getElementById('count5').textContent = `${count5Pickup + count5Standard}회 (픽업 ${count5Pickup} / 상시 ${count5Standard})`;
+            document.getElementById('count4').textContent = `${count4}회`;
+            document.getElementById('count3').textContent = `${count3}회`;
+        }
+
+        // 뽑기 결과 카드 렌더링
+        function renderResults(results) {
+            const container = document.getElementById('resultsContainer');
+            const summary = document.getElementById('lastPullSummary');
+            container.innerHTML = '';
+
+            const stars5 = results.filter(r => r.rarity === 5).length;
+            const stars4 = results.filter(r => r.rarity === 4).length;
+            summary.textContent = `방금 ${results.length}회 워프 결과 (5성: ${stars5}, 4성: ${stars4})`;
+
+            results.forEach((item, index) => {
+                const card = document.createElement('div');
+                card.style.animationDelay = `${index * 0.06}s`;
+
+                let glowClass = 'glow-3';
+                let starText = '★★★';
+                let starColor = 'text-blue-300';
+                let tagHtml = `<span class="text-[10px] px-2 py-0.5 rounded-full bg-slate-800/80 text-slate-300">[${item.stackUsed}스택]</span>`;
+
+                if (item.rarity === 5) {
+                    glowClass = item.isPickup ? 'glow-5' : 'glow-5-standard';
+                    starText = '★★★★★';
+                    starColor = item.isPickup ? 'text-yellow-300' : 'text-orange-300';
+                    tagHtml = item.isPickup
+                        ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-yellow-400 text-slate-950">[${item.stackUsed}스택] 픽업!</span>`
+                        : `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-orange-400 text-slate-950">[${item.stackUsed}스택] 픽뚫</span>`;
+                } else if (item.rarity === 4) {
+                    glowClass = 'glow-4';
+                    starText = '★★★★';
+                    starColor = 'text-purple-300';
+                    tagHtml = `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-purple-900/90 text-purple-200 border border-purple-400/50">[${item.stackUsed}스택] 4성</span>`;
+                }
+
+                card.className = `card-animate rounded-2xl p-3 flex flex-col items-center justify-between text-center min-h-[145px] ${glowClass}`;
+                card.innerHTML = `
+                    <div class="w-full flex justify-center">${tagHtml}</div>
+                    <div class="text-4xl my-2 drop-shadow-md">${item.icon}</div>
+                    <div>
+                        <div class="text-[11px] font-black tracking-widest ${starColor} mb-0.5">${starText}</div>
+                        <div class="text-xs font-bold text-white leading-tight break-keep">${item.name}</div>
+                    </div>
+                `;
+                container.appendChild(card);
+            });
+        }
+
+        // 최근 기록 로그 렌더링
+        function renderHistory() {
+            const logContainer = document.getElementById('historyLog');
+            if (historyList.length === 0) {
+                logContainer.innerHTML = `
+                    <div class="text-center text-slate-500 py-8 text-xs">
+                        뽑기를 진행하면 스택 번호와 당첨 결과가 여기에 기록됩니다.
+                    </div>
+                `;
+                return;
+            }
+
+            logContainer.innerHTML = '';
+            historyList.forEach(item => {
+                const row = document.createElement('div');
+                let rowStyle = "bg-slate-800/40 border-slate-700/50 text-slate-300";
+                let badgeStyle = "text-blue-400";
+
+                if (item.rarity === 5) {
+                    rowStyle = item.isPickup
+                        ? "bg-amber-950/50 border-amber-500/50 text-amber-100"
+                        : "bg-orange-950/50 border-orange-500/50 text-orange-100";
+                    badgeStyle = item.isPickup ? "text-yellow-300 font-bold" : "text-orange-300 font-bold";
+                } else if (item.rarity === 4) {
+                    rowStyle = "bg-purple-950/40 border-purple-500/40 text-purple-100";
+                    badgeStyle = "text-purple-300 font-semibold";
+                }
+
+                row.className = `flex items-center justify-between px-3 py-2 rounded-xl border ${rowStyle}`;
+                row.innerHTML = `
+                    <div class="flex items-center gap-2">
+                        <span class="text-xs font-mono opacity-80">[${item.stackUsed}스택]</span>
+                        <span>${item.icon}</span>
+                        <span class="font-medium text-xs sm:text-sm">${item.name}</span>
+                    </div>
+                    <span class="text-xs ${badgeStyle}">${item.note}</span>
+                `;
+                logContainer.appendChild(row);
+            });
+        }
+
+        // 초기화(리셋) 함수
+        function resetGame() {
+            stack = 0;
+            stack_4 = 0;
+            guaranteed = false;
+            totalPulls = 0;
+            count5Pickup = 0;
+            count5Standard = 0;
+            count4 = 0;
+            count3 = 0;
+            historyList = [];
+
+            document.getElementById('lastPullSummary').textContent = '초기화되었습니다. 다시 워프를 시작하세요!';
+            document.getElementById('resultsContainer').innerHTML = `
+                <div class="col-span-full py-12 text-center text-slate-400">
+                    <div class="text-4xl mb-3">🌠</div>
+                    <p class="text-sm sm:text-base font-medium">모든 스택과 기록이 초기화되었습니다.</p>
+                </div>
+            `;
+            updateDashboard();
+            renderHistory();
+        }
+
+        // 초기 대시보드 표시
+        updateDashboard();
+    </script>
+</body>
+</html>
